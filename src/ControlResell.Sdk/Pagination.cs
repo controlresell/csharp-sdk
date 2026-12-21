@@ -53,6 +53,12 @@ namespace ControlResell.Sdk
     public partial class ListingPage : ICursorPage<Listing> { IEnumerable<Listing> ICursorPage<Listing>.Items => Data; }
     public partial class WebhookEndpointPage : ICursorPage<WebhookEndpoint> { IEnumerable<WebhookEndpoint> ICursorPage<WebhookEndpoint>.Items => Data; }
     public partial class WebhookEventPage : ICursorPage<WebhookEvent> { IEnumerable<WebhookEvent> ICursorPage<WebhookEvent>.Items => Data; }
+    public partial class ConversationItemPage : ICursorPage<ConversationItem> { IEnumerable<ConversationItem> ICursorPage<ConversationItem>.Items => Data; }
+    public partial class ActivityPage : ICursorPage<ActivityEvent> { IEnumerable<ActivityEvent> ICursorPage<ActivityEvent>.Items => Data; }
+    public partial class ItemHistoryPage : ICursorPage<ItemHistoryEntry> { IEnumerable<ItemHistoryEntry> ICursorPage<ItemHistoryEntry>.Items => Data; }
+    public partial class SavedFilterPage : ICursorPage<SavedFilter> { IEnumerable<SavedFilter> ICursorPage<SavedFilter>.Items => Data; }
+    public partial class AiPhotoPage : ICursorPage<AiPhoto> { IEnumerable<AiPhoto> ICursorPage<AiPhoto>.Items => Data; }
+    public partial class AiRepublicationBackgroundPage : ICursorPage<AiRepublicationBackground> { IEnumerable<AiRepublicationBackground> ICursorPage<AiRepublicationBackground>.Items => Data; }
 
     /// <summary>
     /// <c>ListAll...Async</c>: every item of a list as an <see cref="IAsyncEnumerable{T}"/>, with the filters of the matching
@@ -114,5 +120,21 @@ namespace ControlResell.Sdk
         /// <summary>The events of the last 7 days (or since <paramref name="since"/>), to catch up after an outage.</summary>
         public static IAsyncEnumerable<WebhookEvent> ListAllWebhookEventsAsync(this IWebhooksApi api, DateTimeOffset? since = null, string? type = null, int? limit = null, CancellationToken cancellationToken = default) =>
             Pagination.Paginate<WebhookEvent>(async (cursor, token) => await api.ListWebhookEventsAsync(since, type, limit, cursor, token).ConfigureAwait(false), cancellationToken);
+
+        /// <summary>The seller's activity, most recent first; <paramref name="kinds"/> keeps these kinds of event.</summary>
+        public static IAsyncEnumerable<ActivityEvent> ListAllActivityAsync(this IActivityApi api, DateTimeOffset? from = null, DateTimeOffset? to = null, IEnumerable<string>? kinds = null, Guid? accountId = null, int? limit = null, CancellationToken cancellationToken = default) =>
+            Pagination.Paginate<ActivityEvent>(async (cursor, token) => await api.ListActivityAsync(limit, cursor, from, to, kinds, accountId, token).ConfigureAwait(false), cancellationToken);
+
+        public static IAsyncEnumerable<ItemHistoryEntry> ListAllItemHistoryAsync(this IItemsApi api, long itemId, int? limit = null, CancellationToken cancellationToken = default) =>
+            Pagination.Paginate<ItemHistoryEntry>(async (cursor, token) => await api.ListItemHistoryAsync(itemId, limit, cursor, token).ConfigureAwait(false), cancellationToken);
+
+        public static IAsyncEnumerable<SavedFilter> ListAllSavedFiltersAsync(this ISavedFiltersApi api, int? limit = null, CancellationToken cancellationToken = default) =>
+            Pagination.Paginate<SavedFilter>(async (cursor, token) => await api.ListSavedFiltersAsync(limit, cursor, token).ConfigureAwait(false), cancellationToken);
+
+        public static IAsyncEnumerable<AiPhoto> ListAllAiPhotosAsync(this IAiPhotosApi api, long itemId, int? limit = null, CancellationToken cancellationToken = default) =>
+            Pagination.Paginate<AiPhoto>(async (cursor, token) => await api.ListAiPhotosAsync(itemId, limit, cursor, token).ConfigureAwait(false), cancellationToken);
+
+        public static IAsyncEnumerable<AiRepublicationBackground> ListAllAiRepublicationBackgroundsAsync(this IAiPhotosApi api, int? limit = null, CancellationToken cancellationToken = default) =>
+            Pagination.Paginate<AiRepublicationBackground>(async (cursor, token) => await api.ListAiRepublicationBackgroundsAsync(limit, cursor, token).ConfigureAwait(false), cancellationToken);
     }
 }

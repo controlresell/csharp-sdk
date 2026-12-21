@@ -30,10 +30,21 @@ await client.Conversations.SendMessageAsync(conversationId, new SendMessageReque
 
 // Webhooks (`webhooks:read` / `webhooks:write`); ListAllWebhookEventsAsync catches up the last 7 days.
 await foreach (var evt in client.Webhooks.ListAllWebhookEventsAsync(type: "item.sold")) Console.WriteLine(evt.Type);
+
+// Account, notifications, activity, AI (new in 1.2.0); every POST carries its Idempotency-Key.
+await client.Me.GetSubscriptionAsync(); // also UpdateMeAsync, CancelSubscriptionAsync, PauseSubscriptionAsync, GetGoalsAsync, UpdateGoalsAsync
+await client.Notifications.UpdateNotificationSettingsAsync(new NotificationSettingsUpdateRequest { DailyRecapHour = 21 }); // and GetNotificationSettingsAsync
+await foreach (var entry in client.Activity.ListAllActivityAsync(accountId: accountId)) Console.WriteLine(entry.Kind); // also Items.ListAllItemHistoryAsync(42), SavedFilters.ListAllSavedFiltersAsync(), AiPhotos.ListAllAiPhotosAsync(42)
+await client.Items.AnalyzeItemAsync(42); // also GetItemAnalysisAsync, UpdateItemListingsAsync, CancelItemActionAsync, UpdatePlatformListingAsync, GetItemPriceEstimationAsync, SimulatePurchasePricesAsync, ApplyPurchasePricesAsync, CreateItemFromPhotosAsync
+await client.Accounts.DeleteAccountAsync(accountId, "<account name>"); // irreversible; also UnlockAccountAsync, LiftAccountRestrictionAsync, GetClosetPromotionAsync, SetClosetPromotionAutoAsync
+await client.Conversations.AnswerOfferAsync(conversationId, offerId, new AnswerOfferRequest { Accept = true }); // also SetConversationAiAsync, RequestShippingExtensionAsync, ListConversationItemsAsync
+await client.Orders.MakeOrderInvoiceAsync(orderId); // also GetLabelSettingsAsync, UpdateLabelSettingsAsync
+await client.Files.ImportFileAsync(new FileImportRequest { Url = "https://example.com/jacket.jpg" }); // also Files.UploadFileAsync, GetFileAsync
+await client.AiPhotos.KeepAiPhotoAsync(aiPhotoId); // also GetAiPhotoOfferAsync, CreateAiPhotoAsync, GetAiPhotoAsync, DiscardAiPhotoAsync, ListAiRepublicationBackgroundsAsync
 ```
 
 Every tag of the API is a property of the client (`Items`, `Accounts`, `Conversations`, `Orders`, `Customers`, `Favorites`,
-`Catalogs`, `Webhooks`, `Me`), each operation is `<OperationId>Async`, and the optional filters are optional arguments.
+`Catalogs`, `Webhooks`, `Me`, `Notifications`, `Activity`, `SavedFilters`, `Files`, `AiPhotos`), each operation is `<OperationId>Async`, and the optional filters are optional arguments.
 The client is thread-safe: create one per API key and keep it. `baseUrl` is settable for another environment:
 
 ```csharp
@@ -73,8 +84,8 @@ using (IdempotencyScope.Use("import-2026-10-26-item-42"))
 ## Pagination
 
 `ListAll<Things>Async(...)` iterates a list page after page as an `IAsyncEnumerable<T>`, with the same filters on each page
-(items, accounts, conversations and their messages, orders and labels, customers, favorites, webhook deliveries and events, and the
-catalogs). The cursor is opaque. For a page at a time call `List<Things>Async(limit:, cursor:)` and read `Data` and `NextCursor`;
+(items and their history, accounts, conversations and their messages, orders and labels, customers, favorites, webhook deliveries and events, the
+catalogs, the activity, saved filters and AI photos). The cursor is opaque. For a page at a time call `List<Things>Async(limit:, cursor:)` and read `Data` and `NextCursor`;
 for any other list, `Pagination.Paginate<T>(fetchPage)`.
 
 ## Errors

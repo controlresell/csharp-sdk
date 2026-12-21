@@ -10,7 +10,7 @@ namespace ControlResell.Sdk
     public sealed class ControlResellClient : IDisposable
     {
         /// <summary>The version of the SDK.</summary>
-        public const string Version = "1.0.0";
+        public const string Version = "1.2.0";
 
         internal static readonly string UserAgent = "controlresell-csharp/" + Version;
 
@@ -28,6 +28,7 @@ namespace ControlResell.Sdk
             if (options.Timeout.HasValue) _httpClient.Timeout = options.Timeout.Value;
             _ownsHttpClient = true;
             (Me, Accounts, Items, Favorites, Conversations, Customers, Orders, Catalogs, Webhooks) = Wire(_httpClient);
+            (Notifications, Activity, SavedFilters, Files, AiPhotos) = WireMore(_httpClient);
         }
 
         /// <summary>
@@ -39,6 +40,7 @@ namespace ControlResell.Sdk
             _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
             if (httpClient.BaseAddress == null) httpClient.BaseAddress = BaseAddressOf(ControlResellOptions.DefaultBaseUrl);
             (Me, Accounts, Items, Favorites, Conversations, Customers, Orders, Catalogs, Webhooks) = Wire(_httpClient);
+            (Notifications, Activity, SavedFilters, Files, AiPhotos) = WireMore(_httpClient);
         }
 
         public IMeApi Me { get; }
@@ -51,6 +53,21 @@ namespace ControlResell.Sdk
         public ICatalogsApi Catalogs { get; }
         public IWebhooksApi Webhooks { get; }
 
+        /// <summary>The seller's notification settings.</summary>
+        public INotificationsApi Notifications { get; }
+
+        /// <summary>The seller's activity feed, most recent first (<c>ListAllActivityAsync</c> iterates it).</summary>
+        public IActivityApi Activity { get; }
+
+        /// <summary>The seller's saved filters.</summary>
+        public ISavedFiltersApi SavedFilters { get; }
+
+        /// <summary>The photos of the seller's library: register a file, import one from an address, read one.</summary>
+        public IFilesApi Files { get; }
+
+        /// <summary>The AI photos of the seller's items: the offer, the generated photos to keep or discard, the republication backgrounds.</summary>
+        public IAiPhotosApi AiPhotos { get; }
+
         public void Dispose()
         {
             if (_ownsHttpClient) _httpClient.Dispose();
@@ -59,6 +76,9 @@ namespace ControlResell.Sdk
         private static (IMeApi, IAccountsApi, IItemsApi, IFavoritesApi, IConversationsApi, ICustomersApi, IOrdersApi, ICatalogsApi, IWebhooksApi) Wire(HttpClient http) =>
             (new MeApi(http), new AccountsApi(http), new ItemsApi(http), new FavoritesApi(http), new ConversationsApi(http),
                 new CustomersApi(http), new OrdersApi(http), new CatalogsApi(http), new WebhooksApi(http));
+
+        private static (INotificationsApi, IActivityApi, ISavedFiltersApi, IFilesApi, IAiPhotosApi) WireMore(HttpClient http) =>
+            (new NotificationsApi(http), new ActivityApi(http), new SavedFiltersApi(http), new FilesApi(http), new AiPhotosApi(http));
 
         /// <summary>The generated paths are relative (<c>api/public/v1/items</c>): the base address ends with a slash.</summary>
         private static Uri BaseAddressOf(string baseUrl) => new Uri(baseUrl.TrimEnd('/') + "/");

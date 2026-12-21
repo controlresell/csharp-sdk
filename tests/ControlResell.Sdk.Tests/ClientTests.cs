@@ -48,7 +48,7 @@ public class ClientTests
         var request = Assert.Single(stub.Requests);
         Assert.Equal("https://api.test/api/public/v1/me", request.Uri.ToString());
         Assert.Equal("Bearer " + Key, request.Header("Authorization"));
-        Assert.Equal("controlresell-csharp/1.0.0", request.Header("User-Agent"));
+        Assert.Equal("controlresell-csharp/1.2.0", request.Header("User-Agent"));
         Assert.Null(request.Header("Idempotency-Key"));
     }
 
@@ -345,5 +345,138 @@ public class ClientTests
         using var client = new ControlResellClient(http);
         Assert.Equal("seller", (await client.Me.GetMeAsync()).Username);
         Assert.Equal("Bearer " + Key, stub.Requests.Single().Header("Authorization"));
+    }
+
+    private static readonly Guid Id = Guid.Parse("0b6f3c1e-8d43-4a4c-9a55-7f1f2c3d4e5f");
+
+    public static IEnumerable<object[]> NewRoutes()
+    {
+        var id = Id.ToString();
+        var routes = new (string Method, string Path, bool Idempotent, Func<ControlResellClient, Task> Call)[]
+        {
+            ("PATCH", "/me", false, c => c.Me.UpdateMeAsync(new MeUpdateRequest())),
+            ("GET", "/subscription", false, c => c.Me.GetSubscriptionAsync()),
+            ("PUT", "/subscription/cancellation", false, c => c.Me.CancelSubscriptionAsync(new SubscriptionCancellationRequest())),
+            ("DELETE", "/subscription/cancellation", false, c => c.Me.UndoSubscriptionCancellationAsync()),
+            ("PUT", "/subscription/pause", false, c => c.Me.PauseSubscriptionAsync(new SubscriptionPauseRequest())),
+            ("DELETE", "/subscription/pause", false, c => c.Me.ResumeSubscriptionAsync()),
+            ("GET", "/goals", false, c => c.Me.GetGoalsAsync()),
+            ("PATCH", "/goals", false, c => c.Me.UpdateGoalsAsync(new GoalsUpdateRequest())),
+            ("GET", "/notifications/settings", false, c => c.Notifications.GetNotificationSettingsAsync()),
+            ("PATCH", "/notifications/settings", false, c => c.Notifications.UpdateNotificationSettingsAsync(new NotificationSettingsUpdateRequest())),
+            ("DELETE", $"/accounts/{id}/lock", false, c => c.Accounts.UnlockAccountAsync(Id)),
+            ("DELETE", $"/accounts/{id}/restriction", false, c => c.Accounts.LiftAccountRestrictionAsync(Id)),
+            ("GET", $"/accounts/{id}/closet-promotion", false, c => c.Accounts.GetClosetPromotionAsync(Id)),
+            ("PUT", $"/accounts/{id}/closet-promotion/auto", false, c => c.Accounts.SetClosetPromotionAutoAsync(Id, new ClosetPromotionAutoRequest())),
+            ("DELETE", $"/items/42/listings/{id}", false, c => c.Items.DeleteItemListingAsync(42, Id)),
+            ("GET", "/items/42/price-estimation", false, c => c.Items.GetItemPriceEstimationAsync(42)),
+            ("POST", "/items/42/price-estimation/simulate", true, c => c.Items.SimulateItemPriceEstimationAsync(42, new ItemPriceSimulationRequest())),
+            ("POST", "/items/42/update-listings", true, c => c.Items.UpdateItemListingsAsync(42)),
+            ("POST", "/items/42/cancel", true, c => c.Items.CancelItemActionAsync(42, new CancelActionRequest())),
+            ("PATCH", "/items/42/platform-listings/vinted", false, c => c.Items.UpdatePlatformListingAsync(42, "vinted", new PlatformListingUpdateRequest())),
+            ("POST", "/items/42/analysis", true, c => c.Items.AnalyzeItemAsync(42)),
+            ("GET", "/items/42/analysis", false, c => c.Items.GetItemAnalysisAsync(42)),
+            ("GET", "/items/ai-analysis-settings", false, c => c.Items.GetAiAnalysisSettingsAsync()),
+            ("PUT", "/items/ai-analysis-settings", false, c => c.Items.UpdateAiAnalysisSettingsAsync(new AiAnalysisSettingsUpdateRequest())),
+            ("POST", "/items/purchase-prices/simulate", true, c => c.Items.SimulatePurchasePricesAsync(new PurchasePriceSimulationRequest())),
+            ("POST", "/items/purchase-prices/apply", true, c => c.Items.ApplyPurchasePricesAsync(new PurchasePriceApplicationRequest())),
+            ("POST", "/items/analysis", true, c => c.Items.CreateItemFromPhotosAsync(new ItemFromPhotosRequest())),
+            ("GET", $"/conversations/{id}/items", false, c => c.Conversations.ListConversationItemsAsync(Id)),
+            ("PUT", $"/conversations/{id}/offers/{id}", false, c => c.Conversations.AnswerOfferAsync(Id, Id, new AnswerOfferRequest())),
+            ("PUT", $"/conversations/{id}/ai", false, c => c.Conversations.SetConversationAiAsync(Id, new ConversationAiRequest())),
+            ("POST", $"/conversations/{id}/shipping-extension", true, c => c.Conversations.RequestShippingExtensionAsync(Id, new ShippingExtensionRequest())),
+            ("GET", $"/conversations/{id}/shipping-extension", false, c => c.Conversations.GetShippingExtensionAsync(Id)),
+            ("GET", "/orders/label-settings", false, c => c.Orders.GetLabelSettingsAsync()),
+            ("PUT", "/orders/label-settings", false, c => c.Orders.UpdateLabelSettingsAsync(new LabelSettingsUpdateRequest())),
+            ("POST", $"/orders/{id}/invoice", true, c => c.Orders.MakeOrderInvoiceAsync(Id)),
+            ("POST", "/saved-filters", true, c => c.SavedFilters.CreateSavedFilterAsync(new SavedFilterCreateRequest())),
+            ("PUT", $"/saved-filters/{id}", false, c => c.SavedFilters.UpdateSavedFilterAsync(Id, new SavedFilterUpdateRequest())),
+            ("POST", "/files", true, c => c.Files.UploadFileAsync(new FileUploadRequest())),
+            ("POST", "/files/import", true, c => c.Files.ImportFileAsync(new FileImportRequest { Url = "https://example.com/a.jpg" })),
+            ("GET", $"/files/{id}", false, c => c.Files.GetFileAsync(Id)),
+            ("GET", "/ai-photos/offer", false, c => c.AiPhotos.GetAiPhotoOfferAsync()),
+            ("POST", "/ai-photos", true, c => c.AiPhotos.CreateAiPhotoAsync(new AiPhotoCreateRequest())),
+            ("GET", $"/ai-photos/{id}", false, c => c.AiPhotos.GetAiPhotoAsync(Id)),
+            ("POST", $"/ai-photos/{id}/keep", true, c => c.AiPhotos.KeepAiPhotoAsync(Id)),
+            ("POST", $"/ai-photos/{id}/discard", true, c => c.AiPhotos.DiscardAiPhotoAsync(Id)),
+        };
+        foreach (var (method, path, idempotent, call) in routes) yield return new object[] { method, path, idempotent, call };
+    }
+
+    [Theory]
+    [MemberData(nameof(NewRoutes))]
+    public async Task A_new_route_uses_its_method_and_path(string method, string path, bool idempotent, Func<ControlResellClient, Task> call)
+    {
+        // The generated client accepts the documented status of each route only.
+        var status = path switch
+        {
+            "/files" or "/files/import" or "/saved-filters" or "/items/analysis" => HttpStatusCode.Created,
+            "/items/42/update-listings" or "/ai-photos" => HttpStatusCode.Accepted,
+            "/items/42/analysis" when method == "POST" => HttpStatusCode.Accepted,
+            _ when path.EndsWith("/shipping-extension") && method == "POST" => HttpStatusCode.Accepted,
+            _ when path.StartsWith("/items/42/listings/") => HttpStatusCode.Accepted,
+            _ when path.EndsWith("/lock") || path.EndsWith("/restriction") => HttpStatusCode.NoContent,
+            _ => HttpStatusCode.OK,
+        };
+        var (client, stub, _) = NewClient(_ => status == HttpStatusCode.NoContent ? new HttpResponseMessage(status) : Json("{}", status));
+        await call(client);
+        var request = Assert.Single(stub.Requests);
+        Assert.Equal(method, request.Method.Method);
+        Assert.Equal("/api/public/v1" + path, request.Uri.AbsolutePath);
+        Assert.Equal(idempotent, request.Header("Idempotency-Key") != null);
+    }
+
+    [Fact]
+    public async Task DeleteAccount_sends_the_name_and_resolves_on_204_and_a_refusal_is_typed()
+    {
+        var (client, stub, _) = NewClient(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        await client.Accounts.DeleteAccountAsync(Id, "My closet");
+        await client.SavedFilters.DeleteSavedFilterAsync(Id);
+        Assert.Equal("DELETE", stub.Requests[0].Method.Method);
+        Assert.Equal("name=My%20closet", stub.Requests[0].Uri.Query.TrimStart('?'));
+        Assert.Equal("/api/public/v1/saved-filters/" + Id, stub.Requests[1].Uri.AbsolutePath);
+
+        var (refused, _, _) = NewClient(_ => Error("account_name_mismatch", HttpStatusCode.UnprocessableEntity));
+        var error = await Assert.ThrowsAsync<UnprocessableEntityException>(() => refused.Accounts.DeleteAccountAsync(Id, "x"));
+        Assert.Equal("account_name_mismatch", error.Code);
+    }
+
+    [Fact]
+    public async Task A_new_write_keeps_the_same_idempotency_key_across_retries()
+    {
+        var calls = 0;
+        var (client, stub, _) = NewClient(_ => ++calls == 1 ? Error("unavailable", HttpStatusCode.ServiceUnavailable) : Json("{}", HttpStatusCode.Accepted));
+        await client.AiPhotos.CreateAiPhotoAsync(new AiPhotoCreateRequest());
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.NotNull(stub.Requests[0].Header("Idempotency-Key"));
+        Assert.Equal(stub.Requests[0].Header("Idempotency-Key"), stub.Requests[1].Header("Idempotency-Key"));
+    }
+
+    private static string PageJson(string? next, string id) =>
+        "{\"data\":[{\"id\":\"" + id + "\"}],\"nextCursor\":" + (next == null ? "null" : "\"" + next + "\"") + "}";
+
+    public static IEnumerable<object[]> NewPagination()
+    {
+        yield return new object[] { "/activity", (Func<ControlResellClient, IAsyncEnumerable<object>>)(c => c.Activity.ListAllActivityAsync(kinds: new[] { "PUBLICATION" }, limit: 1)) };
+        yield return new object[] { "/items/42/history", (Func<ControlResellClient, IAsyncEnumerable<object>>)(c => c.Items.ListAllItemHistoryAsync(42, limit: 1)) };
+        yield return new object[] { "/saved-filters", (Func<ControlResellClient, IAsyncEnumerable<object>>)(c => c.SavedFilters.ListAllSavedFiltersAsync(limit: 1)) };
+        yield return new object[] { "/ai-photos", (Func<ControlResellClient, IAsyncEnumerable<object>>)(c => c.AiPhotos.ListAllAiPhotosAsync(42, limit: 1)) };
+        yield return new object[] { "/ai-photos/republication-backgrounds", (Func<ControlResellClient, IAsyncEnumerable<object>>)(c => c.AiPhotos.ListAllAiRepublicationBackgroundsAsync(limit: 1)) };
+    }
+
+    [Theory]
+    [MemberData(nameof(NewPagination))]
+    public async Task A_new_list_follows_the_cursor_with_the_same_filters(string path, Func<ControlResellClient, IAsyncEnumerable<object>> iterate)
+    {
+        var (client, stub, _) = NewClient(request => request.Uri.Query.Contains("cursor=")
+            ? Json(PageJson(null, "00000000-0000-4000-8000-000000000002"))
+            : Json(PageJson("c2", "00000000-0000-4000-8000-000000000001")));
+        var count = 0;
+        await foreach (var _ in iterate(client)) count++;
+        Assert.Equal(2, count);
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.Equal("/api/public/v1" + path, stub.Requests[0].Uri.AbsolutePath);
+        Assert.Contains("cursor=c2", stub.Requests[1].Uri.Query);
+        Assert.Equal(stub.Requests[0].Uri.Query.TrimStart('?'), stub.Requests[1].Uri.Query.TrimStart('?').Replace("&cursor=c2", "").Replace("cursor=c2&", "").Replace("cursor=c2", ""));
     }
 }
